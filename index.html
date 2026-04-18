@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>PokeMaple - Balanced Jumps</title>
+    <title>PokeMaple - UI Balance Fixed</title>
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser-arcade-physics.min.js"></script>
     <style>
-        body { margin: 0; background-color: #001a00; overflow: hidden; touch-action: none; }
+        body { margin: 0; background-color: #000; overflow: hidden; touch-action: none; }
     </style>
 </head>
 <body>
@@ -22,13 +22,7 @@ const config = {
     type: Phaser.AUTO,
     width: 800, height: 450,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    physics: { 
-        default: 'arcade', 
-        arcade: { 
-            gravity: { y: 1500 }, 
-            debug: false 
-        } 
-    },
+    physics: { default: 'arcade', arcade: { gravity: { y: 1600 }, debug: false } },
     scene: { preload: preload, create: create, update: update }
 };
 
@@ -43,87 +37,92 @@ function preload() {
 }
 
 function create() {
-    const mapWidth = 10000;
+    const mapWidth = 12000;
     isCleared = false;
-    
-    this.cameras.main.setBounds(0, 0, mapWidth, 600);
-    this.physics.world.setBounds(0, 0, mapWidth, 800);
 
-    this.add.image(400, 225, 'bg_sky').setDisplaySize(800, 450).setScrollFactor(0);
+    // カメラ設定（0.7倍ズーム）
+    this.cameras.main.setBounds(0, 0, mapWidth, 600);
+    this.cameras.main.setZoom(0.7); 
+    this.physics.world.setBounds(0, 0, mapWidth, 1000);
+
+    this.add.image(mapWidth/2, 300, 'bg_sky').setDisplaySize(mapWidth, 800).setScrollFactor(1);
 
     platforms = this.physics.add.staticGroup();
+    const addGround = (x, y, w) => {
+        platforms.add(this.add.rectangle(x + w/2, y, w, 40, 0x1a0d00));
+        this.add.rectangle(x + w/2, y - 20, w, 10, 0x2ecc71); 
+    };
+    const addAirPlat = (x, y, w) => {
+        platforms.add(this.add.rectangle(x, y, w, 25, 0x2c3e50));
+        this.add.rectangle(x, y - 10, w, 5, 0x34495e);
+    };
 
-    // --- 地面の再構成（穴の幅を250px以内に調整） ---
-    const groundParts = [
-        {x: 0, w: 1500},    // スタート
-        {x: 1750, w: 1200},  // 穴250px
-        {x: 3200, w: 2000},  // 穴250px
-        {x: 5450, w: 1000},  // 穴250px
-        {x: 6700, w: 1500},  // 穴250px
-        {x: 8450, w: 1350}   // ゴール前
-    ];
-    
-    const groundY = 400; 
-    groundParts.forEach(g => {
-        let rect = this.add.rectangle(g.x + g.w/2, groundY, g.w, 30, 0x1a0d00);
-        platforms.add(rect);
-        this.add.rectangle(g.x + g.w/2, groundY - 12, g.w, 6, 0x2ecc71); 
-    });
+    // マップ構築
+    addGround(0, 440, 1500);
+    addAirPlat(800, 300, 200); addAirPlat(1100, 200, 200);
+    addGround(1800, 440, 1000);
+    for(let i=0; i<4; i++) addAirPlat(2800 + (i*180), 380 - (i*50), 120);
+    addGround(4000, 440, 1500);
+    addAirPlat(4500, 250, 300); addAirPlat(5000, 150, 300);
+    addGround(5800, 440, 1200);
+    addAirPlat(7200, 300, 150); addAirPlat(7500, 200, 150); addAirPlat(7800, 320, 150);
+    addGround(8300, 440, 1500); 
+    addGround(10200, 440, 1800);
 
-    // --- 広い穴を補完する空中足場 ---
-    const airPlats = [
-        {x: 1625, y: 300, w: 100}, // 1つ目の穴の補助
-        {x: 3075, y: 300, w: 100}, // 2つ目の穴の補助
-        {x: 5325, y: 300, w: 100}, // 3つ目の穴の補助
-        {x: 6575, y: 300, w: 100}, // 4つ目の穴の補助
-        {x: 8325, y: 300, w: 100}  // 5つ目の穴の補助
-    ];
-    airPlats.forEach(p => {
-        platforms.add(this.add.rectangle(p.x, p.y + 20, p.w, 20, 0x2c3e50));
-        this.add.rectangle(p.x, p.y + 10, p.w, 4, 0x34495e); 
-    });
-
-    goal = this.add.rectangle(9800, groundY - 100, 20, 200, 0xffcc00);
+    goal = this.add.rectangle(11800, 340, 40, 200, 0xffcc00);
     this.physics.add.existing(goal, true);
 
-    player = this.physics.add.sprite(100, 200, 'pika').setScale(2);
-    player.body.setSize(25, 25);
-    player.setOrigin(0.5, 0.68); 
+    player = this.physics.add.sprite(100, 200, 'pika').setScale(2.5);
+    player.setOrigin(0.5, 0.5); 
+    player.body.setSize(25, 10); 
+    player.body.setOffset(35, 62); 
 
     this.physics.add.collider(player, platforms);
     this.cameras.main.startFollow(player, true, 0.1, 0.1, 0, 50);
 
+    // 敵スポーン
     enemies = this.physics.add.group();
-    
-    // 敵の配置も穴に合わせて調整
-    [800, 2200, 3800, 5200, 7500, 9200].forEach(x => {
-        let e = enemies.create(x, groundY - 50, 'rattata').setScale(1.5).setVelocityX(-120).setBounce(1, 0);
+    const spawnEnemy = (x, y, key, scale, vx, isAir=false) => {
+        let e = enemies.create(x, y, key).setScale(scale).setVelocityX(vx).setBounce(1, 0);
         e.body.setSize(30, 30);
-        e.setOrigin(0.5, 0.85);
-    });
-
-    [1500, 3200, 4800, 6800, 8500].forEach(x => {
-        let e = enemies.create(x, groundY - 150, 'pidgey').setScale(1.5).setVelocityX(-150).setBounce(1, 0);
-        e.body.setSize(30, 30);
-        e.body.setAllowGravity(false);
-        e.setOrigin(0.5, 0.85);
-    });
+        e.setOrigin(0.5, 0.5);
+        if(isAir) e.body.setAllowGravity(false);
+    };
+    [900, 2000, 4200, 6200, 8500, 9500, 10500].forEach(x => spawnEnemy(x, 400, 'rattata', 1.8, -130));
+    [1500, 3500, 5500, 7500, 9000].forEach(x => spawnEnemy(x, 200, 'pidgey', 1.6, -160, true));
+    [11200].forEach(x => spawnEnemy(x, 400, 'raichu', 2.2, -70));
 
     this.physics.add.collider(enemies, platforms);
     attacks = this.physics.add.group();
 
-    hpBar = this.add.rectangle(20, 45, 200, 20, 0x333333).setOrigin(0).setScrollFactor(0);
-    hpFill = this.add.rectangle(20, 45, 200, 20, 0xff0000).setOrigin(0).setScrollFactor(0);
-    uiText = this.add.text(20, 70, `Lv.${level} Pikachu`, { fontSize: '20px', fill: '#fff' }).setScrollFactor(0);
+    // --- UI再配置 (ズーム0.7に合わせてオフセット計算) ---
+    // カメラのズーム中心が(400,225)のため、その差分を調整
+    const leftX = -170; // 左端
+    const rightX = 970; // 右端
+    const topY = -95;   // 上端
+    const bottomY = 540; // 下端
 
-    const btnS = { fill:'#fff', fontSize:'24px', backgroundColor:'#000000aa', padding:10 };
-    const createBtn = (x, y, txt, down, up, style = btnS) => {
-        return this.add.text(x, y, txt, style).setInteractive().setScrollFactor(0).on('pointerdown', down).on('pointerup', up);
-    };
-    createBtn(40, 370, '◀', () => moveLeft = true, () => moveLeft = false);
-    createBtn(140, 370, '▶', () => moveRight = true, () => moveRight = false);
-    createBtn(550, 370, 'JUMP', () => isJumping = true, () => isJumping = false);
-    createBtn(680, 370, 'ATK', () => shootElectric.call(this), () => {}, {...btnS, backgroundColor:'#ff0000aa'});
+    // HPバー
+    hpBar = this.add.rectangle(leftX + 20, topY + 30, 200, 20, 0x333333).setOrigin(0).setScrollFactor(0).setDepth(1000);
+    hpFill = this.add.rectangle(leftX + 20, topY + 30, 200, 20, 0xff0000).setOrigin(0).setScrollFactor(0).setDepth(1001);
+    uiText = this.add.text(leftX + 20, topY + 55, `Lv.${level} Pikachu`, { fontSize: '24px', fill: '#fff', fontStyle: 'bold', stroke: '#000', strokeThickness: 4 }).setScrollFactor(0).setDepth(1000);
+
+    // ボタン設定
+    const btnStyle = { fill:'#fff', fontSize:'36px', backgroundColor:'#000000aa', padding:15 };
+    
+    // 左端：移動ボタン
+    const btnLeft = this.add.text(leftX + 20, bottomY - 80, ' ◀ ', btnStyle).setInteractive().setScrollFactor(0).setDepth(1002);
+    const btnRight = this.add.text(leftX + 160, bottomY - 80, ' ▶ ', btnStyle).setInteractive().setScrollFactor(0).setDepth(1002);
+    
+    // 右端：アクションボタン
+    const btnJump = this.add.text(rightX - 250, bottomY - 80, ' JUMP ', btnStyle).setInteractive().setScrollFactor(0).setDepth(1002);
+    const btnAtk = this.add.text(rightX - 100, bottomY - 80, ' ATK ', { ...btnStyle, backgroundColor: '#aa0000aa' }).setInteractive().setScrollFactor(0).setDepth(1002);
+
+    // イベント登録
+    btnLeft.on('pointerdown', () => moveLeft = true).on('pointerup', () => moveLeft = false);
+    btnRight.on('pointerdown', () => moveRight = true).on('pointerup', () => moveRight = false);
+    btnJump.on('pointerdown', () => isJumping = true).on('pointerup', () => isJumping = false);
+    btnAtk.on('pointerdown', () => shootElectric.call(this));
 
     this.physics.add.overlap(player, enemies, handleEnemyCollision, null, this);
     this.physics.add.overlap(player, goal, handleGoal, null, this);
@@ -132,31 +131,23 @@ function create() {
     cursors = this.input.keyboard.createCursorKeys();
 }
 
-// ... (以下、handleEnemyCollision, defeatEnemy, handleGoal, shootElectric, restartGame は変更なし)
-
 function handleEnemyCollision(p, e) {
     if (p.body.velocity.y > 0 && p.y < e.y - 15) {
-        p.setVelocityY(-600);
-        defeatEnemy.call(this, e);
+        p.setVelocityY(-700); defeatEnemy.call(this, e);
     } else if (p.alpha === 1 && !isCleared) {
-        hp -= 25;
-        hpFill.width = Math.max(0, (hp / maxHp) * 200);
-        p.setAlpha(0.5);
-        p.setVelocityY(-400);
-        if (hp <= 0) restartGame();
-        else this.time.delayedCall(1000, () => p.setAlpha(1));
+        hp -= 20; hpFill.width = Math.max(0, (hp / maxHp) * 200);
+        p.setAlpha(0.5); p.setVelocityY(-500);
+        if (hp <= 0) restartGame(); else this.time.delayedCall(1000, () => p.setAlpha(1));
     }
 }
 
 function defeatEnemy(e) {
-    e.destroy();
-    exp++;
+    e.destroy(); exp++;
     if (exp >= 5) {
         level++; exp = 0;
         if (level >= 3 && !isRaichu) {
-            isRaichu = true;
-            player.setTexture('raichu');
-            player.setOrigin(0.5, 0.70);
+            isRaichu = true; player.setTexture('raichu');
+            player.body.setOffset(20, 52); 
         }
         uiText.setText(`Lv.${level} ${isRaichu ? 'Raichu' : 'Pikachu'}`);
     }
@@ -165,21 +156,19 @@ function defeatEnemy(e) {
 function handleGoal() {
     if (isCleared) return;
     isCleared = true;
-    player.setVelocity(0, 0);
-    player.body.setAllowGravity(false);
-    this.add.text(400, 200, "STAGE CLEAR!", { fontSize: '64px', fill: '#ffff00', fontStyle: 'bold' }).setOrigin(0.5).setScrollFactor(0);
+    player.setVelocity(0, 0); player.body.setAllowGravity(false);
+    this.add.text(400, 200, "STAGE CLEAR!", { fontSize: '64px', fill: '#ff0', fontStyle: 'bold', stroke: '#000', strokeThickness: 8 }).setOrigin(0.5).setScrollFactor(0).setDepth(2000);
     this.time.delayedCall(3000, () => restartGame());
 }
 
 function shootElectric() {
     if (isCleared) return;
     const dir = player.flipX ? 1 : -1;
-    const bolt = this.add.rectangle(player.x + (dir * 40), player.y - 25, isRaichu ? 80 : 40, 10, 0x00ffff);
+    const bolt = this.add.rectangle(player.x + (dir * 50), player.y + 12, isRaichu ? 100 : 50, 15, 0x00ffff);
     this.physics.add.existing(bolt);
     attacks.add(bolt);
-    bolt.body.setAllowGravity(false);
-    bolt.body.setVelocityX(dir * 800);
-    this.time.delayedCall(300, () => bolt.destroy());
+    bolt.body.setAllowGravity(false); bolt.body.setVelocityX(dir * 1000);
+    this.time.delayedCall(400, () => bolt.destroy());
 }
 
 function restartGame() {
@@ -189,15 +178,12 @@ function restartGame() {
 
 function update() {
     if (isCleared) return;
-    if (player.y > 600) restartGame(); // 落下判定を少し下げて余裕を持たせました
-
-    if (moveLeft || cursors.left.isDown) { player.setVelocityX(-280); player.setFlipX(false); }
-    else if (moveRight || cursors.right.isDown) { player.setVelocityX(280); player.setFlipX(true); }
+    if (player.y > 900) restartGame();
+    if (moveLeft || cursors.left.isDown) { player.setVelocityX(-320); player.setFlipX(false); }
+    else if (moveRight || cursors.right.isDown) { player.setVelocityX(320); player.setFlipX(true); }
     else { player.setVelocityX(0); }
-    
     if ((isJumping || cursors.up.isDown) && player.body.touching.down) {
-        player.setVelocityY(-780);
-        isJumping = false;
+        player.setVelocityY(-850); isJumping = false;
     }
 }
 </script>
